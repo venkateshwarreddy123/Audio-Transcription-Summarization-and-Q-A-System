@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Business Transcriber</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .loading {
+            display: none;
+        }
+        .loading.show {
+            display: inline-block;
+        }
+        .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #3498db;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div class="container mx-auto px-4 py-8">
+        <!-- Header -->
+        <div class="text-center mb-8">
+            <h1 class="text-4xl font-bold text-gray-800 mb-2">Business Transcriber</h1>
+            <p class="text-gray-600">AI-powered audio transcription and intelligent Q&A system</p>
+        </div>
+
+        <!-- Status Messages -->
+        <div id="status" class="mb-4"></div>
+
+        <!-- Main Content -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            <!-- Left Column - Transcription -->
+            <div class="space-y-6">
+                <!-- Tab Navigation -->
+                <div class="flex space-x-1 bg-gray-200 p-1 rounded-lg">
+                    <button onclick="switchTab('youtube')" id="youtube-tab" class="tab-btn active">
+                        YouTube
+                    </button>
+                    <button onclick="switchTab('file')" id="file-tab" class="tab-btn">
+                        Upload File
+                    </button>
+                </div>
+
+                <!-- YouTube Tab -->
+                <div id="youtube-section" class="bg-white p-6 rounded-lg shadow-md">
+                    <h2 class="text-xl font-semibold mb-4">Transcribe YouTube Video</h2>
+                    <div class="space-y-4">
+                        <input type="text" id="youtube-url" placeholder="Enter YouTube URL..." 
+                               class="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <button onclick="transcribeYouTube()" id="youtube-btn" 
+                                class="w-full bg-blue-600 text-white py-2 px-4 rounded-md hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed">
+                            <span class="loading" id="youtube-loading">
+                                <span class="spinner"></span> Transcribing...
+                            </span>
+                            <span class="normal-text">Transcribe YouTube Video</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- File Upload Tab -->
+                <div id="file-section" class="bg-white p-6 rounded-lg shadow-md hidden">
+                    <h2 class="text-xl font-semibold mb-4">Upload Audio/Video File</h2>
+                    <div class="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center">
+                        <input type="file" id="file-input" accept="audio/*,video/*" 
+                               class="hidden" onchange="handleFileUpload()">
+                        <label for="file-input" class="cursor-pointer">
+                            <div class="text-4xl text-gray-400 mb-4">📁</div>
+                            <p class="text-gray-600 mb-2">Click to select an audio or video file</p>
+                            <p class="text-sm text-gray-500">Supported formats: MP3, WAV, M4A, MP4, AVI, MOV</p>
+                        </label>
+                    </div>
+                    <button onclick="transcribeFile()" id="file-btn" 
+                            class="w-full mt-4 bg-green-600 text-white py-2 px-4 rounded-md hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed hidden">
+                        <span class="loading" id="file-loading">
+                            <span class="spinner"></span> Transcribing...
+                        </span>
+                        <span class="normal-text">Transcribe File</span>
+                    </button>
+                </div>
+
+                <!-- Transcription Display -->
+                <div id="transcription-section" class="bg-white p-6 rounded-lg shadow-md hidden">
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 class="text-xl font-semibold">Transcription</h2>
+                        <div class="space-x-2">
+                            <button onclick="copyToClipboard('transcription-text')" 
+                                    class="text-blue-600 hover:text-blue-800" title="Copy to clipboard">
+                                📋
+                            </button>
+                            <button onclick="downloadTranscription()" 
+                                    class="text-green-600 hover:text-green-800" title="Download transcription">
+                                💾
+                            </button>
+                        </div>
+                    </div>
+                    <div class="bg-gray-50 p-4 rounded-md max-h-96 overflow-y-auto">
+                        <p id="transcription-text" class="text-gray-700 whitespace-pre-wrap"></p>
+                    </div>
+                    <button onclick="generateSummary()" id="summary-btn" 
+                            class="mt-4 bg-green-600 text-white py-2 px-4 rounded-md hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed">
+                        <span class="loading" id="summary-loading">
+                            <span class="spinner"></span> Generating...
+                        </span>
+                        <span class="normal-text">Generate Summary</span>
+                    </button>
+                </div>
+
+                <!-- Summary Display -->
+                <div id="summary-section" class="bg-white p-6 rounded-lg shadow-md hidden">
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 class="text-xl font-semibold">Summary</h2>
+                        <button onclick="copyToClipboard('summary-text')" 
+                                class="text-blue-600 hover:text-blue-800" title="Copy to clipboard">
+                            📋
+                        </button>
+                    </div>
+                    <div class="bg-gray-50 p-4 rounded-md">
+                        <p id="summary-text" class="text-gray-700"></p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Column - Q&A -->
+            <div class="space-y-6">
+                <div class="bg-white p-6 rounded-lg shadow-md">
+                    <h2 class="text-xl font-semibold mb-4">Ask Questions</h2>
+                    <div class="space-y-4">
+                        <textarea id="question-input" placeholder="Ask a question about the transcribed content..." 
+                                  class="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none" 
+                                  rows="3"></textarea>
+                        <button onclick="askQuestion()" id="question-btn" 
+                                class="w-full bg-purple-600 text-white py-2 px-4 rounded-md hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed">
+                            <span class="loading" id="question-loading">
+                                <span class="spinner"></span> Thinking...
+                            </span>
+                            <span class="normal-text">Ask Question</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Answer Display -->
+                <div id="answer-section" class="bg-white p-6 rounded-lg shadow-md hidden">
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 class="text-xl font-semibold">Answer</h2>
+                        <button onclick="copyToClipboard('answer-text')" 
+                                class="text-blue-600 hover:text-blue-800" title="Copy to clipboard">
+                            📋
+                        </button>
+                    </div>
+                    <div class="bg-gray-50 p-4 rounded-md">
+                        <p id="answer-text" class="text-gray-700"></p>
+                    </div>
+                </div>
+
+                <!-- Clear All Button -->
+                <div id="clear-section" class="bg-white p-6 rounded-lg shadow-md hidden">
+                    <button onclick="clearAll()" 
+                            class="w-full bg-red-600 text-white py-2 px-4 rounded-md hover:bg-red-700">
+                        Clear All
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <div class="text-center mt-12 text-gray-500">
+            <p>Powered by OpenAI Whisper, Google Gemini, and advanced AI technologies</p>
+        </div>
+    </div>
+
+    <script>
+        let currentFile = null;
+        let isTranscribed = false;
+
+        // Tab switching
+        function switchTab(tab) {
+            // Update tab buttons
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('active', 'bg-white', 'text-blue-600', 'shadow-sm');
+                btn.classList.add('text-gray-600', 'hover:text-gray-800');
+            });
+            
+            if (tab === 'youtube') {
+                document.getElementById('youtube-tab').classList.add('active', 'bg-white', 'text-blue-600', 'shadow-sm');
+                document.getElementById('youtube-section').classList.remove('hidden');
+                document.getElementById('file-section').classList.add('hidden');
+            } else {
+                document.getElementById('file-tab').classList.add('active', 'bg-white', 'text-blue-600', 'shadow-sm');
+                document.getElementById('file-section').classList.remove('hidden');
+                document.getElementById('youtube-section').classList.add('hidden');
+            }
+        }
+
+        // Show/hide loading states
+        function setLoading(buttonId, loadingId, isLoading) {
+            const button = document.getElementById(buttonId);
+            const loading = document.getElementById(loadingId);
+            const normalText = button.querySelector('.normal-text');
+            
+            if (isLoading) {
+                loading.classList.add('show');
+                normalText.style.display = 'none';
+                button.disabled = true;
+            } else {
+                loading.classList.remove('show');
+                normalText.style.display = 'inline';
+                button.disabled = false;
+            }
+        }
+
+        // Show status message
+        function showStatus(message, type = 'info') {
+            const statusDiv = document.getElementById('status');
+            const colors = {
+                success: 'bg-green-100 border-green-400 text-green-700',
+                error: 'bg-red-100 border-red-400 text-red-700',
+                info: 'bg-blue-100 border-blue-400 text-blue-700'
+            };
+            
+            statusDiv.innerHTML = `<div class="border px-4 py-3 rounded ${colors[type]}">${message}</div>`;
+            
+            if (type === 'success') {
+                setTimeout(() => statusDiv.innerHTML = '', 5000);
+            }
+        }
+
+        // Transcribe YouTube video
+        async function transcribeYouTube() {
+            const url = document.getElementById('youtube-url').value.trim();
+            if (!url) {
+                showStatus('Please enter a YouTube URL', 'error');
+                return;
+            }
+
+            setLoading('youtube-btn', 'youtube-loading', true);
+            showStatus('', '');
+
+            try {
+                const response = await fetch('/api/transcribe-youtube', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ youtube_url: url })
+                });
+
+                const data = await response.json();
+                
+                if (data.success) {
+                    document.getElementById('transcription-text').textContent = data.transcription;
+                    document.getElementById('transcription-section').classList.remove('hidden');
+                    document.getElementById('clear-section').classList.remove('hidden');
+                    isTranscribed = true;
+                    showStatus(`Successfully transcribed! Created ${data.chunk_count} text chunks for Q&A.`, 'success');
+                } else {
+                    showStatus(data.error || 'Failed to transcribe YouTube video', 'error');
+                }
+            } catch (error) {
+                showStatus('Failed to transcribe YouTube video', 'error');
+            } finally {
+                setLoading('youtube-btn', 'youtube-loading', false);
+            }
+        }
+
+        // Handle file upload
+        function handleFileUpload() {
+            const fileInput = document.getElementById('file-input');
+            currentFile = fileInput.files[0];
+            
+            if (currentFile) {
+                document.getElementById('file-btn').classList.remove('hidden');
+            }
+        }
+
+        // Transcribe uploaded file
+        async function transcribeFile() {
+            if (!currentFile) {
+                showStatus('Please select a file first', 'error');
+                return;
+            }
+
+            setLoading('file-btn', 'file-loading', true);
+            showStatus('', '');
+
+            try {
+                const formData = new FormData();
+                formData.append('file', currentFile);
+
+                const response = await fetch('/api/transcribe-file', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+                
+                if (data.success) {
+                    document.getElementById('transcription-text').textContent = data.transcription;
+                    document.getElementById('transcription-section').classList.remove('hidden');
+                    document.getElementById('clear-section').classList.remove('hidden');
+                    isTranscribed = true;
+                    showStatus(`Successfully transcribed! Created ${data.chunk_count} text chunks for Q&A.`, 'success');
+                } else {
+                    showStatus(data.error || 'Failed to transcribe file', 'error');
+                }
+            } catch (error) {
+                showStatus('Failed to transcribe file', 'error');
+            } finally {
+                setLoading('file-btn', 'file-loading', false);
+            }
+        }
+
+        // Ask question
+        async function askQuestion() {
+            const question = document.getElementById('question-input').value.trim();
+            if (!question) {
+                showStatus('Please enter a question', 'error');
+                return;
+            }
+
+            if (!isTranscribed) {
+                showStatus('Please transcribe audio first before asking questions', 'error');
+                return;
+            }
+
+            setLoading('question-btn', 'question-loading', true);
+            showStatus('', '');
+
+            try {
+                const response = await fetch('/api/ask-question', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ question: question })
+                });
+
+                const data = await response.json();
+                
+                if (data.success) {
+                    document.getElementById('answer-text').textContent = data.answer;
+                    document.getElementById('answer-section').classList.remove('hidden');
+                } else {
+                    showStatus(data.error || 'Failed to get answer', 'error');
+                }
+            } catch (error) {
+                showStatus('Failed to get answer', 'error');
+            } finally {
+                setLoading('question-btn', 'question-loading', false);
+            }
+        }
+
+        // Generate summary
+        async function generateSummary() {
+            const transcription = document.getElementById('transcription-text').textContent;
+            if (!transcription.trim()) {
+                showStatus('No transcription available to summarize', 'error');
+                return;
+            }
+
+            setLoading('summary-btn', 'summary-loading', true);
+            showStatus('', '');
+
+            try {
+                const response = await fetch('/api/summarize', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ text: transcription })
+                });
+
+                const data = await response.json();
+                
+                if (data.success) {
+                    document.getElementById('summary-text').textContent = data.summary;
+                    document.getElementById('summary-section').classList.remove('hidden');
+                } else {
+                    showStatus(data.error || 'Failed to generate summary', 'error');
+                }
+            } catch (error) {
+                showStatus('Failed to generate summary', 'error');
+            } finally {
+                setLoading('summary-btn', 'summary-loading', false);
+            }
+        }
+
+        // Copy to clipboard
+        function copyToClipboard(elementId) {
+            const text = document.getElementById(elementId).textContent;
+            navigator.clipboard.writeText(text);
+            showStatus('Copied to clipboard!', 'success');
+        }
+
+        // Download transcription
+        function downloadTranscription() {
+            const transcription = document.getElementById('transcription-text').textContent;
+            const element = document.createElement('a');
+            const file = new Blob([transcription], { type: 'text/plain' });
+            element.href = URL.createObjectURL(file);
+            element.download = 'transcription.txt';
+            document.body.appendChild(element);
+            element.click();
+            document.body.removeChild(element);
+        }
+
+        // Clear all
+        function clearAll() {
+            document.getElementById('transcription-text').textContent = '';
+            document.getElementById('question-input').value = '';
+            document.getElementById('answer-text').textContent = '';
+            document.getElementById('summary-text').textContent = '';
+            document.getElementById('youtube-url').value = '';
+            document.getElementById('file-input').value = '';
+            
+            document.getElementById('transcription-section').classList.add('hidden');
+            document.getElementById('answer-section').classList.add('hidden');
+            document.getElementById('summary-section').classList.add('hidden');
+            document.getElementById('clear-section').classList.add('hidden');
+            document.getElementById('file-btn').classList.add('hidden');
+            
+            currentFile = null;
+            isTranscribed = false;
+            showStatus('', '');
+        }
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', function() {
+            // Set initial tab
+            switchTab('youtube');
+        });
+    </script>
+</body>
+</html> 
